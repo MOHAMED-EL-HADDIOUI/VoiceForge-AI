@@ -1,0 +1,285 @@
+name: voiceforge-ai
+
+services:
+  api-gateway:
+    build:
+      context: ../../Backend/api-gateway
+      dockerfile: Dockerfile
+    container_name: voiceforge-api-gateway
+    depends_on:
+      - orchestrator
+      - model-llm
+      - model-asr
+      - model-tts
+      - analytics
+      - billing
+    ports:
+      - "8080:8080"
+      - "8082:8082"
+
+  orchestrator:
+    build:
+      context: ../../Backend/orchestrator
+      dockerfile: Dockerfile
+    container_name: voiceforge-orchestrator
+    env_file:
+      - ../../.env
+    environment:
+      VOICEFORGE_SESSION_MANAGER_ENABLED: ${VOICEFORGE_SESSION_MANAGER_ENABLED:-true}
+      VOICEFORGE_SESSION_MANAGER_BASE_URL: ${VOICEFORGE_SESSION_MANAGER_BASE_URL:-http://session-manager:8300}
+      VOICEFORGE_SESSION_MANAGER_TIMEOUT_SECONDS: ${VOICEFORGE_SESSION_MANAGER_TIMEOUT_SECONDS:-1.5}
+      VOICEFORGE_SESSION_MANAGER_FAIL_OPEN: ${VOICEFORGE_SESSION_MANAGER_FAIL_OPEN:-true}
+      VOICEFORGE_CONVERSATION_INFERENCE_MODE: ${VOICEFORGE_CONVERSATION_INFERENCE_MODE:-openai_compatible}
+      VOICEFORGE_CONVERSATION_INFERENCE_BASE_URL: ${VOICEFORGE_CONVERSATION_INFERENCE_BASE_URL:-http://model-llm:8001}
+      VOICEFORGE_CONVERSATION_INFERENCE_CHAT_PATH: ${VOICEFORGE_CONVERSATION_INFERENCE_CHAT_PATH:-/v1/chat/completions}
+      VOICEFORGE_CONVERSATION_INFERENCE_HEALTH_PATH: ${VOICEFORGE_CONVERSATION_INFERENCE_HEALTH_PATH:-/v1/models}
+      VOICEFORGE_ANALYTICS_ENABLED: ${VOICEFORGE_ANALYTICS_ENABLED:-true}
+      VOICEFORGE_ANALYTICS_BASE_URL: ${VOICEFORGE_ANALYTICS_BASE_URL:-http://analytics:8100}
+      VOICEFORGE_BILLING_ENABLED: ${VOICEFORGE_BILLING_ENABLED:-true}
+      VOICEFORGE_BILLING_BASE_URL: ${VOICEFORGE_BILLING_BASE_URL:-http://billing:8200}
+      VOICEFORGE_BILLING_TIMEOUT_SECONDS: ${VOICEFORGE_BILLING_TIMEOUT_SECONDS:-1.5}
+      VOICEFORGE_BILLING_FAIL_OPEN: ${VOICEFORGE_BILLING_FAIL_OPEN:-true}
+      VOICEFORGE_ORGANIZATIONS_ENABLED: ${VOICEFORGE_ORGANIZATIONS_ENABLED:-false}
+      VOICEFORGE_ORGANIZATIONS_DB_URL: ${VOICEFORGE_ORGANIZATIONS_DB_URL:-postgresql://voiceforge:voiceforge@postgres:5432/voiceforge}
+      VOICEFORGE_VOICE_ENROLLMENT_ENABLED: ${VOICEFORGE_VOICE_ENROLLMENT_ENABLED:-false}
+      VOICEFORGE_VOICE_PROFILES_ENABLED: ${VOICEFORGE_VOICE_PROFILES_ENABLED:-false}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../../Backend/orchestrator/app:/app/app
+    depends_on:
+      - session-manager
+      - redis
+      - postgres
+      - minio
+      - qdrant
+      - rabbitmq
+      - model-llm
+      - analytics
+      - billing
+    command: hypercorn app.main:app --bind 0.0.0.0:8000 --reload --worker-class asyncio
+
+  session-manager:
+    build:
+      context: ../../Backend/session-manager
+      dockerfile: Dockerfile
+    container_name: voiceforge-session-manager
+    environment:
+      VOICEFORGE_SESSION_MANAGER_REDIS_URL: ${VOICEFORGE_SESSION_MANAGER_REDIS_URL:-redis://redis:6379/0}
+      VOICEFORGE_SESSION_MANAGER_TTL_SECONDS: ${VOICEFORGE_SESSION_MANAGER_TTL_SECONDS:-86400}
+      VOICEFORGE_SESSION_MANAGER_FAIL_OPEN: ${VOICEFORGE_SESSION_MANAGER_FAIL_OPEN:-true}
+      VOICEFORGE_SESSION_MANAGER_REDIS_PREFIX: ${VOICEFORGE_SESSION_MANAGER_REDIS_PREFIX:-voiceforge:sessions}
+    depends_on:
+      - redis
+    ports:
+      - "8300:8300"
+
+  model-llm:
+    build:
+      context: ../../Backend/model-server/llm
+      dockerfile: Dockerfile
+      args:
+        INSTALL_RUNTIME_DEPS: ${VOICEFORGE_MODEL_LLM_INSTALL_RUNTIME_DEPS:-false}
+    container_name: voiceforge-model-llm
+    environment:
+      VOICEFORGE_MODEL_LLM_BACKEND: ${VOICEFORGE_MODEL_LLM_BACKEND:-personaplex}
+      VOICEFORGE_MODEL_LLM_ENABLE_MOCK_FALLBACK: ${VOICEFORGE_MODEL_LLM_ENABLE_MOCK_FALLBACK:-true}
+      VOICEFORGE_MODEL_LLM_MODEL_PATH: ${VOICEFORGE_MODEL_LLM_MODEL_PATH:-/models/personaplex-7b-v1}
+      VOICEFORGE_MODEL_LLM_MODEL_ID: ${VOICEFORGE_MODEL_LLM_MODEL_ID:-personaplex-7b-v1}
+      VOICEFORGE_MODEL_LLM_BATCH_ENABLED: ${VOICEFORGE_MODEL_LLM_BATCH_ENABLED:-true}
+      VOICEFORGE_MODEL_LLM_BATCH_WINDOW_MS: ${VOICEFORGE_MODEL_LLM_BATCH_WINDOW_MS:-50}
+      VOICEFORGE_MODEL_LLM_BATCH_MAX_SIZE: ${VOICEFORGE_MODEL_LLM_BATCH_MAX_SIZE:-16}
+      VOICEFORGE_MODEL_LLM_BATCH_DYNAMIC_ENABLED: ${VOICEFORGE_MODEL_LLM_BATCH_DYNAMIC_ENABLED:-true}
+      VOICEFORGE_MODEL_LLM_BATCH_GPU_TARGET_UTILIZATION: ${VOICEFORGE_MODEL_LLM_BATCH_GPU_TARGET_UTILIZATION:-0.9}
+      VOICEFORGE_MODEL_LLM_BATCH_GPU_INDEX: ${VOICEFORGE_MODEL_LLM_BATCH_GPU_INDEX:-0}
+    volumes:
+      - ${VOICEFORGE_PERSONAPLEX_HOST_PATH:-../../models/personaplex-7b-v1}:/models/personaplex-7b-v1:ro
+    ports:
+      - "8001:8001"
+
+  model-asr:
+    build:
+      context: ../../Backend/model-server/asr
+      dockerfile: Dockerfile
+      args:
+        INSTALL_RUNTIME_DEPS: ${VOICEFORGE_MODEL_ASR_INSTALL_RUNTIME_DEPS:-false}
+    container_name: voiceforge-model-asr
+    environment:
+      VOICEFORGE_MODEL_ASR_BACKEND: ${VOICEFORGE_MODEL_ASR_BACKEND:-faster_whisper}
+      VOICEFORGE_MODEL_ASR_ENABLE_MOCK_FALLBACK: ${VOICEFORGE_MODEL_ASR_ENABLE_MOCK_FALLBACK:-true}
+      VOICEFORGE_MODEL_ASR_MODEL_PATH: ${VOICEFORGE_MODEL_ASR_MODEL_PATH:-/models/qwen3-asr-1.7b}
+      VOICEFORGE_MODEL_ASR_MODEL_ID: ${VOICEFORGE_MODEL_ASR_MODEL_ID:-qwen3-asr-1.7b}
+      VOICEFORGE_MODEL_ASR_BATCH_ENABLED: ${VOICEFORGE_MODEL_ASR_BATCH_ENABLED:-true}
+      VOICEFORGE_MODEL_ASR_BATCH_WINDOW_MS: ${VOICEFORGE_MODEL_ASR_BATCH_WINDOW_MS:-50}
+      VOICEFORGE_MODEL_ASR_BATCH_MAX_SIZE: ${VOICEFORGE_MODEL_ASR_BATCH_MAX_SIZE:-12}
+      VOICEFORGE_MODEL_ASR_BATCH_DYNAMIC_ENABLED: ${VOICEFORGE_MODEL_ASR_BATCH_DYNAMIC_ENABLED:-true}
+      VOICEFORGE_MODEL_ASR_BATCH_GPU_TARGET_UTILIZATION: ${VOICEFORGE_MODEL_ASR_BATCH_GPU_TARGET_UTILIZATION:-0.9}
+      VOICEFORGE_MODEL_ASR_BATCH_GPU_INDEX: ${VOICEFORGE_MODEL_ASR_BATCH_GPU_INDEX:-0}
+    volumes:
+      - ${VOICEFORGE_QWEN_ASR_HOST_PATH:-../../models/qwen3-asr-1.7b}:/models/qwen3-asr-1.7b:ro
+    ports:
+      - "8002:8002"
+
+  model-tts:
+    build:
+      context: ../../Backend/model-server/tts
+      dockerfile: Dockerfile
+      args:
+        INSTALL_RUNTIME_DEPS: ${VOICEFORGE_MODEL_TTS_INSTALL_RUNTIME_DEPS:-false}
+    container_name: voiceforge-model-tts
+    environment:
+      VOICEFORGE_MODEL_TTS_BACKEND: ${VOICEFORGE_MODEL_TTS_BACKEND:-onnxruntime}
+      VOICEFORGE_MODEL_TTS_ENABLE_MOCK_FALLBACK: ${VOICEFORGE_MODEL_TTS_ENABLE_MOCK_FALLBACK:-true}
+      VOICEFORGE_MODEL_TTS_MODEL_PATH: ${VOICEFORGE_MODEL_TTS_MODEL_PATH:-/models/voxtral}
+      VOICEFORGE_MODEL_TTS_MODEL_ID: ${VOICEFORGE_MODEL_TTS_MODEL_ID:-voxtral-mini-realtime}
+      VOICEFORGE_MODEL_TTS_BATCH_ENABLED: ${VOICEFORGE_MODEL_TTS_BATCH_ENABLED:-true}
+      VOICEFORGE_MODEL_TTS_BATCH_WINDOW_MS: ${VOICEFORGE_MODEL_TTS_BATCH_WINDOW_MS:-50}
+      VOICEFORGE_MODEL_TTS_BATCH_MAX_SIZE: ${VOICEFORGE_MODEL_TTS_BATCH_MAX_SIZE:-8}
+      VOICEFORGE_MODEL_TTS_BATCH_DYNAMIC_ENABLED: ${VOICEFORGE_MODEL_TTS_BATCH_DYNAMIC_ENABLED:-true}
+      VOICEFORGE_MODEL_TTS_BATCH_GPU_TARGET_UTILIZATION: ${VOICEFORGE_MODEL_TTS_BATCH_GPU_TARGET_UTILIZATION:-0.9}
+      VOICEFORGE_MODEL_TTS_BATCH_GPU_INDEX: ${VOICEFORGE_MODEL_TTS_BATCH_GPU_INDEX:-0}
+    volumes:
+      - ${VOICEFORGE_VOXTRAL_HOST_PATH:-../../models/voxtral}:/models/voxtral:ro
+    ports:
+      - "8003:8003"
+
+  analytics:
+    build:
+      context: ../../Backend/analytics
+      dockerfile: Dockerfile
+    container_name: voiceforge-analytics
+    environment:
+      VOICEFORGE_ANALYTICS_DATABASE_URL: ${VOICEFORGE_ANALYTICS_DATABASE_URL:-postgresql://voiceforge:voiceforge@postgres:5432/voiceforge}
+      VOICEFORGE_ANALYTICS_FAIL_OPEN: ${VOICEFORGE_ANALYTICS_FAIL_OPEN:-true}
+    depends_on:
+      - postgres
+    ports:
+      - "8100:8100"
+
+  billing:
+    build:
+      context: ../../Backend/billing
+      dockerfile: Dockerfile
+    container_name: voiceforge-billing
+    environment:
+      VOICEFORGE_BILLING_DATABASE_URL: ${VOICEFORGE_BILLING_DATABASE_URL:-postgresql://voiceforge:voiceforge@postgres:5432/voiceforge}
+      VOICEFORGE_BILLING_ANALYTICS_BASE_URL: ${VOICEFORGE_BILLING_ANALYTICS_BASE_URL:-http://analytics:8100}
+      VOICEFORGE_BILLING_ANALYTICS_TIMEOUT_SECONDS: ${VOICEFORGE_BILLING_ANALYTICS_TIMEOUT_SECONDS:-2.0}
+      VOICEFORGE_BILLING_STRIPE_API_KEY: ${VOICEFORGE_BILLING_STRIPE_API_KEY:-}
+      VOICEFORGE_BILLING_STRIPE_WEBHOOK_SECRET: ${VOICEFORGE_BILLING_STRIPE_WEBHOOK_SECRET:-}
+      VOICEFORGE_BILLING_ADMIN_TOKEN: ${VOICEFORGE_BILLING_ADMIN_TOKEN:-}
+    depends_on:
+      - postgres
+      - analytics
+    ports:
+      - "8200:8200"
+
+  collaboration:
+    build:
+      context: ../../Backend/collaboration
+      dockerfile: Dockerfile
+    container_name: voiceforge-collaboration
+    environment:
+      VOICEFORGE_COLLABORATION_REDIS_URL: ${VOICEFORGE_COLLABORATION_REDIS_URL:-redis://redis:6379/0}
+      VOICEFORGE_COLLABORATION_MAX_ROOM_PARTICIPANTS: ${VOICEFORGE_COLLABORATION_MAX_ROOM_PARTICIPANTS:-50}
+      VOICEFORGE_COLLABORATION_PRESENCE_TTL_SECONDS: ${VOICEFORGE_COLLABORATION_PRESENCE_TTL_SECONDS:-30}
+      VOICEFORGE_COLLABORATION_ROOM_TTL_SECONDS: ${VOICEFORGE_COLLABORATION_ROOM_TTL_SECONDS:-86400}
+    depends_on:
+      - redis
+    ports:
+      - "8400:8400"
+
+  voice-cloning:
+    build:
+      context: ../../Backend/voice-cloning
+      dockerfile: Dockerfile
+    container_name: voiceforge-voice-cloning
+    environment:
+      VOICEFORGE_VOICE_CLONING_STORAGE_PATH: ${VOICEFORGE_VOICE_CLONING_STORAGE_PATH:-/app/artifacts/voice-clones}
+      VOICEFORGE_VOICE_CLONING_MAX_AUDIO_SIZE_MB: ${VOICEFORGE_VOICE_CLONING_MAX_AUDIO_SIZE_MB:-50}
+      VOICEFORGE_VOICE_CLONING_ENABLE_FINE_TUNING: ${VOICEFORGE_VOICE_CLONING_ENABLE_FINE_TUNING:-false}
+    volumes:
+      - voice_clones:/app/artifacts/voice-clones
+    ports:
+      - "8500:8500"
+
+  translation:
+    build:
+      context: ../../Backend/translation
+      dockerfile: Dockerfile
+    container_name: voiceforge-translation
+    environment:
+      VOICEFORGE_TRANSLATION_BACKEND: ${VOICEFORGE_TRANSLATION_BACKEND:-mock}
+      VOICEFORGE_TRANSLATION_CACHE_ENABLED: ${VOICEFORGE_TRANSLATION_CACHE_ENABLED:-true}
+      VOICEFORGE_TRANSLATION_CACHE_TTL_SECONDS: ${VOICEFORGE_TRANSLATION_CACHE_TTL_SECONDS:-3600}
+    ports:
+      - "8600:8600"
+
+  voice-effects:
+    build:
+      context: ../../Backend/voice-effects
+      dockerfile: Dockerfile
+    container_name: voiceforge-voice-effects
+    environment:
+      VOICEFORGE_VOICE_EFFECTS_MAX_AUDIO_SIZE_MB: ${VOICEFORGE_VOICE_EFFECTS_MAX_AUDIO_SIZE_MB:-50}
+      VOICEFORGE_VOICE_EFFECTS_SAMPLE_RATE: ${VOICEFORGE_VOICE_EFFECTS_SAMPLE_RATE:-24000}
+    ports:
+      - "8700:8700"
+
+  templates:
+    build:
+      context: ../../Backend/templates
+      dockerfile: Dockerfile
+    container_name: voiceforge-templates
+    ports:
+      - "8800:8800"
+
+  redis:
+    image: redis:7-alpine
+    container_name: voiceforge-redis
+    ports:
+      - "6379:6379"
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: voiceforge-postgres
+    env_file:
+      - ../../.env
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  minio:
+    image: minio/minio:latest
+    container_name: voiceforge-minio
+    env_file:
+      - ../../.env
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: voiceforge-qdrant
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: voiceforge-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+volumes:
+  postgres_data:
+  minio_data:
+  qdrant_data:
+  voice_clones:
+

@@ -1,0 +1,122 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: model-llm-gpu-hpa
+  namespace: voiceforge
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: model-llm
+  minReplicas: 1
+  maxReplicas: 12
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 30
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 180
+      policies:
+        - type: Percent
+          value: 30
+          periodSeconds: 60
+  metrics:
+    - type: Pods
+      pods:
+        metric:
+          name: nvidia_gpu_memory_utilization_ratio
+        target:
+          type: AverageValue
+          averageValue: "0.82"
+    - type: External
+      external:
+        metric:
+          name: voiceforge_llm_pending_requests
+        target:
+          type: AverageValue
+          averageValue: "20"
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: model-asr-gpu-hpa
+  namespace: voiceforge
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: model-asr
+  minReplicas: 1
+  maxReplicas: 10
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 45
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 240
+      policies:
+        - type: Percent
+          value: 30
+          periodSeconds: 60
+  metrics:
+    - type: Pods
+      pods:
+        metric:
+          name: nvidia_gpu_memory_utilization_ratio
+        target:
+          type: AverageValue
+          averageValue: "0.78"
+    - type: External
+      external:
+        metric:
+          name: voiceforge_asr_pending_requests
+        target:
+          type: AverageValue
+          averageValue: "16"
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: model-tts-gpu-hpa
+  namespace: voiceforge
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: model-tts
+  minReplicas: 1
+  maxReplicas: 10
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 45
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 240
+      policies:
+        - type: Percent
+          value: 30
+          periodSeconds: 60
+  metrics:
+    - type: Pods
+      pods:
+        metric:
+          name: nvidia_gpu_memory_utilization_ratio
+        target:
+          type: AverageValue
+          averageValue: "0.78"
+    - type: External
+      external:
+        metric:
+          name: voiceforge_tts_pending_requests
+        target:
+          type: AverageValue
+          averageValue: "16"

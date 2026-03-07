@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-llm
+  namespace: voiceforge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: model-llm
+  template:
+    metadata:
+      labels:
+        app: model-llm
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: accelerator
+                    operator: In
+                    values:
+                      - nvidia-gpu
+      containers:
+        - name: model-llm
+          image: ghcr.io/voiceforge/model-llm:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8001
+          env:
+            - name: VOICEFORGE_MODEL_LLM_BACKEND
+              value: vllm
+            - name: VOICEFORGE_MODEL_LLM_MODEL_ID
+              value: personaplex-7b-v1
+            - name: VOICEFORGE_MODEL_LLM_MODEL_PATH
+              value: /models/personaplex-7b-v1
+            - name: VOICEFORGE_MODEL_LLM_ENABLE_MOCK_FALLBACK
+              value: "false"
+          volumeMounts:
+            - name: model-weights
+              mountPath: /models
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8001
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8001
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "2"
+              memory: "12Gi"
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "6"
+              memory: "32Gi"
+              nvidia.com/gpu: "1"
+      volumes:
+        - name: model-weights
+          persistentVolumeClaim:
+            claimName: model-weights-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: model-llm
+  namespace: voiceforge
+spec:
+  selector:
+    app: model-llm
+  ports:
+    - name: http
+      port: 8001
+      targetPort: 8001

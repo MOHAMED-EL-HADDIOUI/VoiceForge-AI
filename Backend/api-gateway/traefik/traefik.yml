@@ -1,0 +1,29 @@
+entryPoints:
+  web:
+    address: ":8080"
+  admin:
+    address: ":8082"
+
+api:
+  dashboard: true
+  insecure: true
+
+ping:
+  entryPoint: admin
+
+providers:
+  file:
+    filename: /etc/traefik/dynamic.yml
+    watch: true
+
+metrics:
+  prometheus:
+    entryPoint: admin
+    addEntryPointsLabels: true
+    addServicesLabels: true
+
+accessLog:
+  format: json
+
+log:
+  level: INFO

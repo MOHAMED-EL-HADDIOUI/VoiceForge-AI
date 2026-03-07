@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analytics
+  namespace: voiceforge
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: analytics
+  template:
+    metadata:
+      labels:
+        app: analytics
+    spec:
+      containers:
+        - name: analytics
+          image: ghcr.io/voiceforge/analytics:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8100
+          env:
+            - name: VOICEFORGE_ANALYTICS_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: voiceforge-secrets
+                  key: analytics_database_url
+            - name: VOICEFORGE_ANALYTICS_FAIL_OPEN
+              value: "true"
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8100
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8100
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "2"
+              memory: "2Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: analytics
+  namespace: voiceforge
+spec:
+  selector:
+    app: analytics
+  ports:
+    - name: http
+      port: 8100
+      targetPort: 8100

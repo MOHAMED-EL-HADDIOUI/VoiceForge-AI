@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "VoiceForge Mobile",
+    "slug": "voiceforge-mobile",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#0c131f"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ai.voiceforge.mobile",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "VoiceForge uses the microphone for voice prompts."
+      }
+    },
+    "android": {
+      "package": "ai.voiceforge.mobile",
+      "permissions": ["RECORD_AUDIO", "POST_NOTIFICATIONS"]
+    },
+    "plugins": [
+      "expo-local-authentication",
+      "expo-notifications",
+      "expo-av"
+    ]
+  }
+}

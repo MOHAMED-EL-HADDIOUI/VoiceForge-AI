@@ -1,0 +1,34 @@
+Metadata-Version: 2.4
+Name: voiceforge-sdk
+Version: 0.1.0
+Summary: Official VoiceForge Python SDK
+Requires-Python: >=3.11
+Description-Content-Type: text/markdown
+Requires-Dist: httpx<1.0.0,>=0.27.0
+Requires-Dist: pydantic<3.0.0,>=2.8.0
+Requires-Dist: websockets<16.0,>=14.0
+Provides-Extra: dev
+Requires-Dist: pytest<9.0.0,>=8.0.0; extra == "dev"
+Requires-Dist: pytest-asyncio<1.0.0,>=0.24.0; extra == "dev"
+Requires-Dist: ruff<1.0.0,>=0.9.0; extra == "dev"
+Requires-Dist: mypy<2.0.0,>=1.14.0; extra == "dev"
+
+# voiceforge-sdk
+
+Official Python SDK for VoiceForge AI.
+
+## Install
+
+```bash
+pip install voiceforge-sdk
+```
+
+## Usage
+
+```python
+from voiceforge_sdk import AsyncVoiceForgeClient
+
+client = AsyncVoiceForgeClient(base_url="http://localhost:8000")
+session = await client.login("user@example.com", "password")
+conversations = await client.list_conversations()
+```

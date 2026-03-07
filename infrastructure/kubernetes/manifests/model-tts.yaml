@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-tts
+  namespace: voiceforge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: model-tts
+  template:
+    metadata:
+      labels:
+        app: model-tts
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: accelerator
+                    operator: In
+                    values:
+                      - nvidia-gpu
+      containers:
+        - name: model-tts
+          image: ghcr.io/voiceforge/model-tts:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8003
+          env:
+            - name: VOICEFORGE_MODEL_TTS_BACKEND
+              value: onnxruntime
+            - name: VOICEFORGE_MODEL_TTS_MODEL_ID
+              value: voxtral-mini-realtime
+            - name: VOICEFORGE_MODEL_TTS_MODEL_PATH
+              value: /models/voxtral
+            - name: VOICEFORGE_MODEL_TTS_ENABLE_MOCK_FALLBACK
+              value: "false"
+          volumeMounts:
+            - name: model-weights
+              mountPath: /models
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8003
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8003
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "1"
+              memory: "4Gi"
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "3"
+              memory: "8Gi"
+              nvidia.com/gpu: "1"
+      volumes:
+        - name: model-weights
+          persistentVolumeClaim:
+            claimName: model-weights-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: model-tts
+  namespace: voiceforge
+spec:
+  selector:
+    app: model-tts
+  ports:
+    - name: http
+      port: 8003
+      targetPort: 8003

@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orchestrator
+  namespace: voiceforge
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: orchestrator
+  template:
+    metadata:
+      labels:
+        app: orchestrator
+    spec:
+      containers:
+        - name: orchestrator
+          image: ghcr.io/voiceforge/orchestrator:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          env:
+            - name: VOICEFORGE_CONVERSATION_INFERENCE_MODE
+              value: openai_compatible
+            - name: VOICEFORGE_CONVERSATION_INFERENCE_BASE_URL
+              value: http://model-llm.voiceforge.svc.cluster.local:8001
+            - name: VOICEFORGE_CONVERSATION_INFERENCE_CHAT_PATH
+              value: /v1/chat/completions
+            - name: VOICEFORGE_CONVERSATION_INFERENCE_HEALTH_PATH
+              value: /v1/models
+            - name: VOICEFORGE_REDIS_URL
+              value: redis://redis.voiceforge.svc.cluster.local:6379/0
+            - name: VOICEFORGE_SESSION_MANAGER_ENABLED
+              value: "true"
+            - name: VOICEFORGE_SESSION_MANAGER_BASE_URL
+              value: http://session-manager.voiceforge.svc.cluster.local:8300
+            - name: VOICEFORGE_SESSION_MANAGER_FAIL_OPEN
+              value: "true"
+            - name: VOICEFORGE_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: voiceforge-secrets
+                  key: database_url
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "512Mi"
+            limits:
+              cpu: "2"
+              memory: "2Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orchestrator
+  namespace: voiceforge
+spec:
+  selector:
+    app: orchestrator
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000

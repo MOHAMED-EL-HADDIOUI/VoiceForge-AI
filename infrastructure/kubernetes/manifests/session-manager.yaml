@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: session-manager
+  namespace: voiceforge
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: session-manager
+  template:
+    metadata:
+      labels:
+        app: session-manager
+    spec:
+      containers:
+        - name: session-manager
+          image: voiceforge/session-manager:latest
+          ports:
+            - containerPort: 8300
+          env:
+            - name: VOICEFORGE_SESSION_MANAGER_REDIS_URL
+              value: redis://redis:6379/0
+            - name: VOICEFORGE_SESSION_MANAGER_FAIL_OPEN
+              value: "true"
+            - name: VOICEFORGE_SESSION_MANAGER_TTL_SECONDS
+              value: "86400"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8300
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8300
+            initialDelaySeconds: 10
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: session-manager
+  namespace: voiceforge
+spec:
+  selector:
+    app: session-manager
+  ports:
+    - protocol: TCP
+      port: 8300
+      targetPort: 8300

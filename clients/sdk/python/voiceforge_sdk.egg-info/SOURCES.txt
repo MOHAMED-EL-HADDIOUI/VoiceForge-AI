@@ -1,0 +1,12 @@
+README.md
+pyproject.toml
+tests/test_client.py
+voiceforge_sdk/__init__.py
+voiceforge_sdk/client.py
+voiceforge_sdk/errors.py
+voiceforge_sdk/types.py
+voiceforge_sdk.egg-info/PKG-INFO
+voiceforge_sdk.egg-info/SOURCES.txt
+voiceforge_sdk.egg-info/dependency_links.txt
+voiceforge_sdk.egg-info/requires.txt
+voiceforge_sdk.egg-info/top_level.txt

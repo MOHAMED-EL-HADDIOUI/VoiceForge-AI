@@ -1,0 +1,15 @@
+fastapi>=0.115.0,<1.0.0
+uvicorn[standard]>=0.30.0,<1.0.0
+pydantic>=2.8.0,<3.0.0
+pydantic-settings>=2.4.0,<3.0.0
+
+# AI Model Dependencies
+torch>=2.0.0,<3.0.0
+TTS>=0.22.0,<1.0.0
+numpy>=1.24.0,<2.0.0
+scipy>=1.10.0,<2.0.0
+librosa>=0.10.0,<1.0.0
+soundfile>=0.12.0,<1.0.0
+
+# Optional: ONNX Runtime for production (higher performance)
+# onnxruntime-gpu>=1.16.0,<2.0.0

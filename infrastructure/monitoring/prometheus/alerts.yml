@@ -1,0 +1,65 @@
+groups:
+  - name: voiceforge-critical
+    rules:
+      - alert: VoiceForgeHighErrorRate
+        expr: |
+          (
+            sum(rate(traefik_service_requests_total{code=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(traefik_service_requests_total[5m])), 1)
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          service: api-gateway
+        annotations:
+          summary: "Gateway error rate is above 5%"
+          description: "The 5xx response ratio has remained above 5% for at least 5 minutes."
+
+      - alert: VoiceForgeHighP95Latency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(traefik_service_request_duration_seconds_bucket[5m])) by (le)
+          ) > 2
+        for: 10m
+        labels:
+          severity: critical
+          service: api-gateway
+        annotations:
+          summary: "Gateway p95 latency exceeded 2s"
+          description: "Request latency p95 has stayed above 2 seconds for at least 10 minutes."
+
+      - alert: VoiceForgeGpuMemoryExhaustion
+        expr: |
+          (
+            avg(DCGM_FI_DEV_FB_USED)
+            /
+            clamp_min(avg(DCGM_FI_DEV_FB_TOTAL), 1)
+          ) > 0.95
+        for: 3m
+        labels:
+          severity: critical
+          service: model-gpu
+        annotations:
+          summary: "GPU memory usage above 95%"
+          description: "GPU memory is near exhaustion and may cause inference failures."
+
+      - alert: VoiceForgeServiceDown
+        expr: up{job=~"api-gateway|model-llm|model-asr|model-tts|analytics"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "A VoiceForge service is down"
+          description: "Prometheus is unable to scrape {{ $labels.job }} for at least 2 minutes."
+
+      - alert: VoiceForgeRateLimitViolationSpike
+        expr: sum(rate(traefik_service_requests_total{code="429"}[5m])) > 25
+        for: 5m
+        labels:
+          severity: warning
+          service: api-gateway
+        annotations:
+          summary: "Rate limit violations are spiking"
+          description: "HTTP 429 responses are above 25 req/s over the last 5 minutes."

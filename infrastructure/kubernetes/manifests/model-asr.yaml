@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-asr
+  namespace: voiceforge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: model-asr
+  template:
+    metadata:
+      labels:
+        app: model-asr
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: accelerator
+                    operator: In
+                    values:
+                      - nvidia-gpu
+      containers:
+        - name: model-asr
+          image: ghcr.io/voiceforge/model-asr:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8002
+          env:
+            - name: VOICEFORGE_MODEL_ASR_BACKEND
+              value: faster_whisper
+            - name: VOICEFORGE_MODEL_ASR_MODEL_ID
+              value: qwen3-asr-1.7b
+            - name: VOICEFORGE_MODEL_ASR_MODEL_PATH
+              value: /models/qwen3-asr-1.7b
+            - name: VOICEFORGE_MODEL_ASR_ENABLE_MOCK_FALLBACK
+              value: "false"
+          volumeMounts:
+            - name: model-weights
+              mountPath: /models
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8002
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8002
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "2"
+              memory: "8Gi"
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "4"
+              memory: "16Gi"
+              nvidia.com/gpu: "1"
+      volumes:
+        - name: model-weights
+          persistentVolumeClaim:
+            claimName: model-weights-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: model-asr
+  namespace: voiceforge
+spec:
+  selector:
+    app: model-asr
+  ports:
+    - name: http
+      port: 8002
+      targetPort: 8002

@@ -1,0 +1,131 @@
+http:
+  middlewares:
+    global-rate-limit:
+      rateLimit:
+        average: 60
+        burst: 120
+    secure-auth-forward:
+      forwardAuth:
+        address: http://orchestrator:8000/v1/auth/me
+        trustForwardHeader: true
+        authResponseHeaders:
+          - x-user-email
+    strip-llm-prefix:
+      stripPrefix:
+        prefixes:
+          - /model/llm
+    strip-asr-prefix:
+      stripPrefix:
+        prefixes:
+          - /model/asr
+    strip-tts-prefix:
+      stripPrefix:
+        prefixes:
+          - /model/tts
+    strip-analytics-prefix:
+      stripPrefix:
+        prefixes:
+          - /analytics
+    strip-billing-prefix:
+      stripPrefix:
+        prefixes:
+          - /billing
+    strip-secure-prefix:
+      stripPrefix:
+        prefixes:
+          - /secure
+
+  routers:
+    orchestrator:
+      rule: "PathPrefix(`/v1`) || PathPrefix(`/health`)"
+      entryPoints:
+        - web
+      middlewares:
+        - global-rate-limit
+      service: orchestrator-svc
+
+    secure-orchestrator:
+      rule: "PathPrefix(`/secure/v1`)"
+      entryPoints:
+        - web
+      middlewares:
+        - global-rate-limit
+        - secure-auth-forward
+        - strip-secure-prefix
+      service: orchestrator-svc
+
+    llm:
+      rule: "PathPrefix(`/model/llm`)"
+      entryPoints:
+        - web
+      middlewares:
+        - global-rate-limit
+        - strip-llm-prefix
+      service: llm-svc
+
+    asr:
+      rule: "PathPrefix(`/model/asr`)"
+      entryPoints:
+        - web
+      middlewares:
+        - global-rate-limit
+        - strip-asr-prefix
+      service: asr-svc
+
+    tts:
+      rule: "PathPrefix(`/model/tts`)"
+      entryPoints:
+        - web
+      middlewares:
+        - global-rate-limit
+        - strip-tts-prefix
+      service: tts-svc
+
+    analytics:
+      rule: "PathPrefix(`/analytics`)"
+      entryPoints:
+        - web
+      middlewares:
+        - global-rate-limit
+        - strip-analytics-prefix
+      service: analytics-svc
+
+    billing:
+      rule: "PathPrefix(`/billing`)"
+      entryPoints:
+        - web
+      middlewares:
+        - global-rate-limit
+        - strip-billing-prefix
+      service: billing-svc
+
+  services:
+    orchestrator-svc:
+      loadBalancer:
+        servers:
+          - url: "http://orchestrator:8000"
+
+    llm-svc:
+      loadBalancer:
+        servers:
+          - url: "http://model-llm:8001"
+
+    asr-svc:
+      loadBalancer:
+        servers:
+          - url: "http://model-asr:8002"
+
+    tts-svc:
+      loadBalancer:
+        servers:
+          - url: "http://model-tts:8003"
+
+    analytics-svc:
+      loadBalancer:
+        servers:
+          - url: "http://analytics:8100"
+
+    billing-svc:
+      loadBalancer:
+        servers:
+          - url: "http://billing:8200"

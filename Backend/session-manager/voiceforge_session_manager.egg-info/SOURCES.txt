@@ -1,0 +1,9 @@
+README.md
+pyproject.toml
+voiceforge_session/__init__.py
+voiceforge_session/main.py
+voiceforge_session_manager.egg-info/PKG-INFO
+voiceforge_session_manager.egg-info/SOURCES.txt
+voiceforge_session_manager.egg-info/dependency_links.txt
+voiceforge_session_manager.egg-info/requires.txt
+voiceforge_session_manager.egg-info/top_level.txt

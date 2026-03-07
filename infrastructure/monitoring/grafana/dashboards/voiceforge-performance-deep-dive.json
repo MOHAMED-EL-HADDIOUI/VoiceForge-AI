@@ -1,0 +1,195 @@
+{
+  "id": null,
+  "uid": "voiceforge-performance-deep-dive",
+  "title": "VoiceForge Performance Deep Dive",
+  "tags": ["voiceforge", "performance", "sre"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "End-to-End Latency (P50/P95/P99)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(traefik_service_request_duration_seconds_bucket{service=~\"orchestrator.*\"}[5m])) by (le))",
+          "legendFormat": "p50"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(traefik_service_request_duration_seconds_bucket{service=~\"orchestrator.*\"}[5m])) by (le))",
+          "legendFormat": "p95"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(traefik_service_request_duration_seconds_bucket{service=~\"orchestrator.*\"}[5m])) by (le))",
+          "legendFormat": "p99"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Semantic Cache Hit Rate",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "avg(voiceforge_semantic_cache_hit_rate)",
+          "legendFormat": "hit-rate"
+        },
+        {
+          "expr": "sum(rate(voiceforge_semantic_cache_latency_saved_ms_total[5m]))",
+          "legendFormat": "latency-saved-ms/s"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "LLM Batch Efficiency",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(voiceforge_llm_batch_requests_total[5m])) / clamp_min(sum(rate(voiceforge_llm_batch_groups_total[5m])), 1)",
+          "legendFormat": "avg-batch-size"
+        },
+        {
+          "expr": "max(voiceforge_llm_batch_dynamic_limit)",
+          "legendFormat": "dynamic-limit"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "ASR Batch Efficiency",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(voiceforge_asr_batch_requests_total[5m])) / clamp_min(sum(rate(voiceforge_asr_batch_groups_total[5m])), 1)",
+          "legendFormat": "avg-batch-size"
+        },
+        {
+          "expr": "max(voiceforge_asr_batch_dynamic_limit)",
+          "legendFormat": "dynamic-limit"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "TTS Batch Efficiency",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(voiceforge_tts_batch_requests_total[5m])) / clamp_min(sum(rate(voiceforge_tts_batch_groups_total[5m])), 1)",
+          "legendFormat": "avg-batch-size"
+        },
+        {
+          "expr": "max(voiceforge_tts_batch_dynamic_limit)",
+          "legendFormat": "dynamic-limit"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Model Service Error Rate",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(voiceforge_llm_errors_total[5m]))",
+          "legendFormat": "llm"
+        },
+        {
+          "expr": "sum(rate(voiceforge_asr_errors_total[5m]))",
+          "legendFormat": "asr"
+        },
+        {
+          "expr": "sum(rate(voiceforge_tts_errors_total[5m]))",
+          "legendFormat": "tts"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "GPU Utilization and Queue Pressure",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "avg(DCGM_FI_DEV_GPU_UTIL)",
+          "legendFormat": "gpu-util"
+        },
+        {
+          "expr": "sum(voiceforge_llm_pending_requests) + sum(voiceforge_asr_pending_requests) + sum(voiceforge_tts_pending_requests)",
+          "legendFormat": "queue-depth-total"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Orchestrator Cache Lookup Latency",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "avg(voiceforge_semantic_cache_average_lookup_latency_seconds)",
+          "legendFormat": "avg-lookup-seconds"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Throughput by Layer",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(voiceforge_analytics_ingest_total[5m]))",
+          "legendFormat": "analytics-ingest"
+        },
+        {
+          "expr": "sum(rate(voiceforge_llm_requests_total[5m]))",
+          "legendFormat": "llm-rps"
+        },
+        {
+          "expr": "sum(rate(voiceforge_asr_requests_total[5m]))",
+          "legendFormat": "asr-rps"
+        },
+        {
+          "expr": "sum(rate(voiceforge_tts_requests_total[5m]))",
+          "legendFormat": "tts-rps"
+        }
+      ]
+    }
+  ],
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "type": "dashboard",
+        "name": "Annotations & Alerts",
+        "enable": true,
+        "hide": true
+      }
+    ]
+  }
+}
