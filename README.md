@@ -330,3 +330,8 @@ This is a production-minded foundation. Conversation inference is now pluggable 
 
 ASR and TTS now have dedicated model-service APIs (`/v1/audio/transcriptions`, `/v1/audio/speech`)
 with runtime adapters (Faster-Whisper / ONNX Runtime) and mock fallback for CI-safe operation.
+
+
+## Local data and secrets
+
+Do not commit real environment files or runtime databases. Copy the relevant `.env.example` to a local `.env` file and keep provider credentials outside version control. The `artifacts/user-auth.db` database stores user accounts, password hashes, and refresh-token state; the `artifacts/voice-assets.db` databases store voice enrollment/profile data. They are created locally by the backend and are intentionally excluded from Git. If you need sample data, generate synthetic fixtures through tests or local setup scripts rather than committing a live database.
