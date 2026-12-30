@@ -12,6 +12,8 @@ coverage.xml
 .venv/
 venv/
 .env
+.env.*
+!.env.example
 
 # OS / Editors
 .DS_Store
@@ -30,3 +32,9 @@ build/
 
 models/
 nul
+
+# Local runtime databases (may contain user/auth or voice-profile data)
+artifacts/*.db
+Backend/orchestrator/artifacts/*.db
+*.db-wal
+*.db-shm
